@@ -1,0 +1,103 @@
+{
+  "name": "Generate German XRechnung 3.0 XML from JSON (2027 Mandate)",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "1",
+      "name": "Manual Trigger (Replace with Webhook / Stripe / CRM)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [240, 300]
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"invoiceNumber\": \"RE-2027-0001\",\n  \"issueDate\": \"2027-01-05\",\n  \"dueDate\": \"2027-01-19\",\n  \"currency\": \"EUR\",\n  \"buyerReference\": \"04011000-12345-67\",\n  \"seller\": {\n    \"name\": \"Muster Consulting GmbH\",\n    \"street\": \"Hauptstr. 10\",\n    \"postalCode\": \"20095\",\n    \"city\": \"Hamburg\",\n    \"countryCode\": \"DE\",\n    \"vatId\": \"DE123456789\",\n    \"email\": \"billing@muster.de\"\n  },\n  \"buyer\": {\n    \"name\": \"Kunde AG\",\n    \"street\": \"Alsterweg 5\",\n    \"postalCode\": \"20099\",\n    \"city\": \"Hamburg\",\n    \"countryCode\": \"DE\"\n  },\n  \"payment\": {\n    \"iban\": \"DE89370400440532013000\",\n    \"bic\": \"COBADEFFXXX\",\n    \"terms\": \"Zahlbar innerhalb von 14 Tagen netto.\"\n  },\n  \"lines\": [\n    { \"name\": \"SaaS Beratung Januar 2027\", \"quantity\": 5, \"unitCode\": \"HUR\", \"unitPrice\": 120, \"taxRate\": 19 }\n  ]\n}",
+        "options": {}
+      },
+      "id": "2",
+      "name": "Prepare Invoice JSON",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://german-e-rechnung-zugferd-parser-en-16931-datev.p.rapidapi.com/v1/generate?format=json",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-RapidAPI-Host",
+              "value": "german-e-rechnung-zugferd-parser-en-16931-datev.p.rapidapi.com"
+            },
+            {
+              "name": "X-RapidAPI-Key",
+              "value": "={{ $env.RAPIDAPI_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "id": "3",
+      "name": "BelegAPI: Generate XRechnung 3.0 XML",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [740, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://german-e-rechnung-zugferd-parser-en-16931-datev.p.rapidapi.com/v1/validate?lang=de",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-RapidAPI-Host",
+              "value": "german-e-rechnung-zugferd-parser-en-16931-datev.p.rapidapi.com"
+            },
+            {
+              "name": "X-RapidAPI-Key",
+              "value": "={{ $env.RAPIDAPI_KEY }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ filename: $json.suggestedFilename, xml: $json.xml }) }}",
+        "options": {}
+      },
+      "id": "4",
+      "name": "BelegAPI: Verify Generated XRechnung",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1000, 300]
+    }
+  ],
+  "connections": {
+    "Manual Trigger (Replace with Webhook / Stripe / CRM)": {
+      "main": [[{ "node": "Prepare Invoice JSON", "type": "main", "index": 0 }]]
+    },
+    "Prepare Invoice JSON": {
+      "main": [[{ "node": "BelegAPI: Generate XRechnung 3.0 XML", "type": "main", "index": 0 }]]
+    },
+    "BelegAPI: Generate XRechnung 3.0 XML": {
+      "main": [[{ "node": "BelegAPI: Verify Generated XRechnung", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
